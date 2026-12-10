@@ -1,0 +1,51 @@
+name: Breakout Radar update
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Calendar days (first run 300)
+        default: '300'
+  schedule:
+    - cron: '30 8 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: radar-update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+      - run: python update.py --days "$DAYS"
+        env:
+          DAYS: ${{ inputs.days || '10' }}
+      - name: Save download checkpoint
+        if: always()
+        run: |
+          test -f prices.sqlite || exit 0
+          git config user.name radar-bot
+          git config user.email radar-bot@users.noreply.github.com
+          git add prices.sqlite
+          if test -f docs/data/index.json; then git add docs/data; fi
+          git diff --cached --quiet || git commit -m 'Update market data'
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
