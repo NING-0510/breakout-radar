@@ -13,12 +13,37 @@ def get(url,params=None):
    time.sleep(5*(i+1))
 def num(v): return float(str(v).replace(',','').strip())
 def universe():
- out={}
- for market,url in [('TWSE','https://openapi.twse.com.tw/v1/opendata/t187ap03_L'),('TPEX','https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O')]:
-  rows=get(url); found={str(r['公司代號']).strip(): (market,r['公司簡稱']) for r in rows if str(r.get('公司代號','')).strip().isdigit() and len(str(r['公司代號']).strip())==4}
-  if len(found)<100: raise ValueError('股票名冊不完整 '+market)
-  out.update(found)
- return out
+    out = {}
+    sources = [
+        ('TWSE', 'https://openapi.twse.com.tw/v1/opendata/t187ap03_L'),
+        ('TPEX', 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O')
+    ]
+    for market, url in sources:
+        rows = get(url)
+        found = {}
+
+        for r in rows:
+            code = str(
+                r.get('公司代號') or
+                r.get('SecuritiesCompanyCode') or ''
+            ).strip()
+
+            name = str(
+                r.get('公司簡稱') or
+                r.get('CompanyAbbreviation') or ''
+            ).strip()
+
+            if code.isdigit() and len(code) == 4 and name:
+                found[code] = (market, name)
+
+        print(f'{market} 股票名冊: {len(found)} 檔', flush=True)
+
+        if len(found) < 100:
+            raise ValueError('股票名冊不完整 ' + market)
+
+        out.update(found)
+
+    return out
 def daily(day,market):
  if market=='TWSE':
   j=get('https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX',{'date':day.strftime('%Y%m%d'),'type':'ALLBUT0999','response':'json'})
